@@ -3,9 +3,30 @@
 from collections import Counter
 
 
-def build_report(run_date, total, verdicts, metadata):
+def _with_evidence(verdict, failure, history):
+    evidence = {
+        "retry_count": failure["retry_count"],
+        "retry_outcome": "unknown" if failure["retry_count"] else "not_applicable",
+    }
+    if history is not None:
+        evidence["historical_runs"] = len(history)
+        evidence["historical_failures"] = sum(history.values())
+    row = verdict.copy()
+    row["model_rationale"] = row.pop("rationale")
+    row["rationale_verified"] = False
+    row["verified_evidence"] = evidence
+    return row
+
+
+def build_report(run_date, failures, verdicts, metadata, histories):
+    total = len(failures)
     if len(verdicts) != total:
         raise ValueError("Cannot publish a partial result")
+    raw = {f"{r['test_file']}::{r['test_title']}": r for r in failures}
+    classifications = []
+    for verdict in verdicts:
+        key = f"{verdict['test_file']}::{verdict['test_title']}"
+        classifications.append(_with_evidence(verdict, raw[key], histories.get(key)))
     labels = Counter(row["classification"] for row in verdicts)
     sizes = Counter(row["cluster"] for row in verdicts)
     summary = (
@@ -20,7 +41,7 @@ def build_report(run_date, total, verdicts, metadata):
         "total_failures": total,
         "failures_accounted_for": len(verdicts),
         "clusters": [{"name": name, "size": size} for name, size in sizes.items()],
-        "classifications": verdicts,
+        "classifications": classifications,
         "slack_summary": summary,
     }
 

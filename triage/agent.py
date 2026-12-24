@@ -19,7 +19,7 @@ MAX_TOOL_ROUNDS = 2
 MAX_DELAY_S = 30
 
 
-def _history_turns(calls, allowed, run_date, seen, meta):
+def _history_turns(calls, allowed, run_date, seen, meta, histories):
     if not isinstance(calls, list) or not calls or len(calls) > len(allowed):
         raise ContractError("Invalid tool batch")
     requests = []
@@ -51,6 +51,13 @@ def _history_turns(calls, allowed, run_date, seen, meta):
     for call_id, test_id, cutoff, nights in requests:
         meta["tool_calls"] += 1
         history = get_test_history(test_id, before_date=cutoff, nights=nights)
+        # Multiple tool requests may cover overlapping nights.
+        nights_by_date = histories.setdefault(test_id, {})
+        for night in history:
+            day = date.fromisoformat(night["date"]).isoformat()
+            if day >= cutoff or type(night["failed"]) is not bool:
+                raise ContractError("Invalid history result")
+            nights_by_date[day] = night["failed"]
         turns.append({"role": "tool", "tool_call_id": call_id, "content": json.dumps(history)})
     return turns
 
@@ -108,10 +115,11 @@ def _classify(failures, run_date, llm, meta):
     if len(allowed) != len(expected):
         raise ContractError("Ambiguous tool identities")
     if not failures:
-        return build_report(run_date, 0, [], meta)
+        return build_report(run_date, failures, [], meta, {})
 
     messages = [{"role": "user", "content": json.dumps(failures)}]
     seen = set()
+    histories = {}
     rounds = 0
     for attempt in range(1, MAX_CALLS + 1):
         meta["model_calls"] = attempt
@@ -130,7 +138,7 @@ def _classify(failures, run_date, llm, meta):
             if response.finish_reason == "tool_use":
                 if rounds >= MAX_TOOL_ROUNDS or response.content is not None:
                     raise ContractError("Unexpected or excessive tool turn")
-                messages.extend(_history_turns(response.tool_calls, allowed, run_date, seen, meta))
+                messages.extend(_history_turns(response.tool_calls, allowed, run_date, seen, meta, histories))
                 rounds += 1
                 continue
             try:
@@ -140,7 +148,7 @@ def _classify(failures, run_date, llm, meta):
             except ContractError as error:
                 reason, delay = str(error), 0
             else:
-                return build_report(run_date, len(failures), verdicts, meta)
+                return build_report(run_date, failures, verdicts, meta, histories)
 
         # Retry only the failed turn; keep any validated history already collected.
         if meta["retries"] >= MAX_RETRIES or attempt == MAX_CALLS:
