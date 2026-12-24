@@ -41,11 +41,17 @@ def main():
     for path in sorted((ROOT / "fixtures/history").glob("*.json")):
         run = json.loads(path.read_text(encoding="utf-8"))
         date = run["date"]
-        raw = index(run["raw_failures"])
-        output = index(run["classifications"])
+        totals["runs"] += 1
+        try:
+            raw = index(run["raw_failures"])
+            output = index(run["classifications"])
+        except ValueError as error:
+            print(date, error, "- failed integrity; skipping ambiguous matches")
+            streaks.clear()
+            continue
         missing = raw.keys() - output.keys()
         extra = output.keys() - raw.keys()
-        totals.update(runs=1, inputs=len(raw), missing=len(missing), extra=len(extra))
+        totals.update(inputs=len(raw), missing=len(missing), extra=len(extra))
         model = run["model_version"]
         versions[model].update(runs=1, inputs=len(raw), classified=len(output))
         totals["three_clusters"] += len(run["clusters"]) == 3
@@ -60,8 +66,11 @@ def main():
         expected = (f"{len(sizes)} clusters. {labels['real_bug']} real bug, "
                     f"{labels['environment']} environment, {labels['flaky']} flaky. "
                     f"{len(output)} failures explained.")
-        if sizes != declared or expected != run["slack_summary"]:
+        clusters_match = len(declared) == len(run["clusters"]) and sizes == declared
+        if not clusters_match or expected != run["slack_summary"]:
             print(date, "computed:", expected, dict(sizes), "declared:", declared, run["slack_summary"])
+        elif not missing and not extra:
+            totals["intact_reports"] += 1
 
         current = {}
         for key, failure in raw.items():
@@ -112,6 +121,10 @@ def main():
         print(model, dict(counts))
     print("Matched versions (4-5 vs 4-6):", compare(by_version, "claude-sonnet-4-5", "claude-sonnet-4-6"))
     print("Totals:", dict(totals))
+    passed, runs = totals["intact_reports"], totals["runs"]
+    if not runs:
+        raise ValueError("No nightly reports found")
+    print(f"Reporting integrity: {passed}/{runs} ({passed / runs:.2%})")
 
 
 if __name__ == "__main__":
