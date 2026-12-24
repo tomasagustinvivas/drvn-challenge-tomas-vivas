@@ -1,0 +1,12 @@
+{"date":"2026-08-11","test_id":"dispatch/assign.spec.ts::should assign nearest chauffeur","label":"flaky","why":"The input detached during fill, suggesting a render race before chauffeur selection."}
+{"date":"2026-08-11","test_id":"payment/refund.spec.ts::should issue partial refund","label":"environment","why":"Staging portal refused the connection before any refund could be evaluated."}
+{"date":"2026-08-17","test_id":"dispatch/notify.spec.ts::should send assignment SMS","label":"real_bug","why":"The notification request returned HTTP 500 instead of 200; investigate the service."}
+{"date":"2026-08-28","test_id":"booking/search.spec.ts::should return quotes for valid route","label":"real_bug","why":"A valid route returned false instead of the expected confirmed state."}
+{"date":"2026-09-09","test_id":"booking/multileg.spec.ts::should price multi-leg itinerary 3","label":"environment","why":"Staging payments refused navigation; no price was observed to support IT-3418."}
+{"date":"2026-09-16","test_id":"portal/login.spec.ts::should reject expired token","label":"real_bug","why":"The expired-token path returned a server error instead of the asserted 200 response."}
+{"date":"2026-09-18","test_id":"payment/checkout.spec.ts::should capture card payment","label":"real_bug","why":"Capture returned 500; reconcile payment state before retrying, even though this does not prove double capture."}
+{"date":"2026-09-18","test_id":"portal/profile.spec.ts::should save billing address","label":"real_bug","why":"The save returned false rather than confirmation; two retry attempts do not establish recovery."}
+{"date":"2026-09-18","test_id":"booking/groups.spec.ts::should handle group booking case 6","label":"real_bug","why":"The booking assertion received 404 instead of confirmation, suggesting a missing resource."}
+{"date":"2026-09-18","test_id":"chauffeur/status.spec.ts::should update ride status","label":"environment","why":"The payments host refused a connection across multiple flows that night."}
+{"date":"2026-09-18","test_id":"payment/refund.spec.ts::should issue partial refund","label":"flaky","why":"A stale input during fill suggests unstable UI timing rather than an incorrect refund amount."}
+{"date":"2026-09-18","test_id":"boarding/scan.spec.ts::should validate boarding pass","label":"flaky","why":"The field disappeared during interaction, consistent with a rerender rather than a boarding decision."}
